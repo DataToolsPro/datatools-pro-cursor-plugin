@@ -12,7 +12,10 @@ const errors = [];
 const kebab = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/;
 const secretLike =
   /\b(sk_live_[A-Za-z0-9]+|sk_test_[A-Za-z0-9]+|AKIA[0-9A-Z]{16}|aws_secret_access_key\s*[:=]\s*\S+|client_secret\s*[:=]\s*["'][^"']{8,})/;
-const bannedHost = /ryan-793\.workers\.dev|workers\.dev\/|dev\.us1\.datatoolspro\.com/i;
+const bannedHost = /\.workers\.dev|dev\.us1\.datatoolspro\.com/i;
+// Public readers cannot open links into the private app repo or our issue tracker.
+const privateLink = /github\.com\/DataToolsPro\/aws-datatools-pro|atlassian\.net/i;
+const semver = /^\d+\.\d+\.\d+$/;
 
 function fail(msg) {
   errors.push(msg);
@@ -60,7 +63,7 @@ if (agent) {
   if (agent.name !== "datatools-pro" || !kebab.test(agent.name)) {
     fail("plugin.json name must be datatools-pro (kebab-case)");
   }
-  if (agent.version !== "1.1.0") fail("plugin.json version must be 1.1.0");
+  if (!semver.test(agent.version || "")) fail("plugin.json version must be semver (x.y.z)");
   if (!agent.description) fail("plugin.json needs description");
   if (agent.extensions && agent.extensions["com.openai.review"]) {
     fail("plugin.json must not include a com.openai.review block");
@@ -72,7 +75,9 @@ if (cursor) {
   if (cursor.name !== "datatools-pro" || !kebab.test(cursor.name)) {
     fail(".cursor-plugin/plugin.json name must be datatools-pro");
   }
-  if (cursor.version !== "1.1.0") fail(".cursor-plugin/plugin.json version must be 1.1.0");
+  if (agent && cursor.version !== agent.version) {
+    fail(".cursor-plugin/plugin.json version must match plugin.json");
+  }
   if (!cursor.description) fail(".cursor-plugin/plugin.json needs description");
   if (cursor.logo) mustRelativePath("logo", cursor.logo);
   if (cursor.author && !cursor.author.name) fail("author.name is required");
@@ -82,6 +87,9 @@ const claude = parseJson(".claude-plugin/plugin.json");
 if (claude) {
   if (claude.name !== "datatools-pro") fail(".claude-plugin/plugin.json name must be datatools-pro");
   if (claude.license !== "MIT") fail(".claude-plugin/plugin.json license must be MIT");
+  if (agent && claude.version !== agent.version) {
+    fail(".claude-plugin/plugin.json version must match plugin.json");
+  }
 }
 
 const mcp = parseJson("mcp.json");
@@ -122,8 +130,8 @@ if (skill) {
     if (!/name:\s*metrics-analyst/.test(fm[1])) fail("skill frontmatter name must be metrics-analyst");
     if (!/description:/.test(fm[1])) fail("skill frontmatter must include description");
   }
-  if (!skill.includes("Business Description")) {
-    fail("skill must mention Business Description");
+  if (!skill.includes("Business Context")) {
+    fail("skill must mention Business Context");
   }
   if (!skill.includes("search_metrics")) fail("skill must route through search_metrics");
   if (!skill.includes("https://mcp.us1.datatoolspro.com/mcp")) {
@@ -156,7 +164,10 @@ function walk(dir) {
       const text = readFileSync(p, "utf8");
       const rel = relative(root, p);
       if (secretLike.test(text)) fail(`possible secret in ${rel}`);
-      if (bannedHost.test(text)) fail(`dev/preview host in ${rel}`);
+      if (bannedHost.test(text) && rel !== join("scripts", "validate.mjs")) {
+        fail(`dev/preview host in ${rel}`);
+      }
+      if (privateLink.test(text)) fail(`link to a private repo or tracker in ${rel}`);
     }
   }
 }
