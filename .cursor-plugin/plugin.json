@@ -1,7 +1,7 @@
 {
   "name": "datatools-pro",
   "displayName": "DataTools Pro",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Governed Metrics Glossary over MCP: look up KPI definitions, relate dashboards, and manage initiatives with OAuth.",
   "author": {
     "name": "DataTools Pro",
